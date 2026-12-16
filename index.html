@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Machine Table Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool: exact, calm, nothing decorative
+   IDEA an engineer's datasheet for a machine: its table, its wiring diagram, a test log, a verdict
+   PICTURE live state diagrams of machine A and machine B; the current state lights up as inputs arrive
+   COLOUR white ground, cobalt strip and machine A, burnt orange machine B, red for a mismatch; night #0a0d18
+   TYPE Space Grotesk headings + Inter text
+   LAYOUT title strip; sticky run bar; two machine panels side by side (stacked under 900px); log beside verdict; exercises */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mut:light-dark(#525a70,#9aa3bb);--zone:light-dark(#eef2ff,#121831);--line:light-dark(#cdd5ea,#2a3356);--a:light-dark(#1240e0,#7590ff);--b:light-dark(#b83f00,#ff8a4c);--bad:light-dark(#c8102e,#ff6b7f);--ok:light-dark(#0a7a3d,#4cd486)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:26px}
+h3{font-size:19px}
+p{margin:.5em 0}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.strip{background:#1240e0;color:#fff;padding-top:clamp(24px,3.5vw,44px);padding-bottom:clamp(20px,3vw,36px)}
+.strip h1{font-size:clamp(32px,5vw,48px);font-weight:700}
+.strip p{max-width:66ch;margin-top:.7em;color:#e3e9ff;font-size:17px}
+.tools{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;padding-top:18px;padding-bottom:16px}
+.f{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:500}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--a)}
+select,input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+textarea{width:100%;min-height:140px;font:14px/1.4 ui-monospace,Menlo,monospace}
+button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--zone);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--a)}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--zone)}
+.chip input{border:0;background:transparent;width:7.5em}
+.chip button{border:0;background:transparent;min-width:40px;padding:0 10px;color:var(--mut)}
+.runbar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 93%,transparent);backdrop-filter:blur(6px);border-block:1px solid var(--line);padding-top:10px;padding-bottom:10px}
+.runbar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.feed{display:flex;flex-wrap:wrap;gap:8px}
+.feed .go{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:92px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px}
+.now{font-size:15px;color:var(--mut)}
+.now b{color:var(--ink)}
+#msg{font-size:14px;color:var(--bad);min-height:1.2em;margin:8px 0 0}
+.machines{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding-top:14px}
+.machines.solo{grid-template-columns:minmax(0,1fr)}
+.mach{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.mA{--m:var(--a)}
+.mB{--m:var(--b)}
+.mh{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:3px solid var(--m)}
+.tag{background:var(--m);color:var(--bg);font-weight:600;font-size:14px;padding:4px 10px;border-radius:6px;white-space:nowrap}
+.mname{flex:1;font-weight:600;border-color:transparent}
+.mname:hover{border-color:var(--line)}
+.fig{position:relative;background:var(--zone)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--zone);stroke-width:4px;stroke-linejoin:round}
+.ed{fill:none;stroke:var(--mut);stroke-width:1.5}
+.ed.hot{stroke:var(--m);stroke-width:3}
+.mk{fill:var(--mut)}
+.mk.hot{fill:var(--m)}
+.nd{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
+.nd.cur{fill:var(--m);stroke:var(--m)}
+.nd.pop{animation:pop .35s ease-out;transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{transform:scale(1.18)}}
+svg text.nt{font-weight:600;stroke:none}
+svg text.nt.cur{fill:var(--bg)}
+svg text.lb.hot{fill:var(--m);font-weight:600}
+svg text.st{font-size:12px;fill:var(--mut)}
+.scroll{overflow-x:auto}
+.tbl{border-collapse:collapse;width:100%;font-size:14px}
+.tbl th{text-align:left;font-weight:600;padding:8px 8px 6px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:bottom}
+.tbl th small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.tbl td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl tr.on td{background:color-mix(in srgb,var(--m) 13%,transparent)}
+.tbl .nm{width:8.5em;font-weight:600}
+.cell{display:flex;gap:6px}
+.cell select{width:8.5em}
+.cell .out{width:8.5em}
+.tbl input[type=radio]{width:20px;height:20px;min-height:0;accent-color:var(--m)}
+.del{background:transparent;color:var(--mut);font-weight:500}
+.row{padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding-top:28px;padding-bottom:28px}
+.log{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:12px}
+.trace{border-collapse:collapse;width:100%;font-size:14px}
+.trace th{position:sticky;top:0;background:var(--zone);text-align:left;padding:8px;font-weight:600;white-space:nowrap}
+.trace td{padding:6px 8px;border-top:1px solid var(--line);white-space:nowrap}
+.trace .n{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.trace .o{white-space:nowrap;font-weight:600}
+.trace tr.bad td{background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.trace .ca{color:var(--a)}
+.trace .cb{color:var(--b)}
+.empty{color:var(--mut);padding:14px}
+.verdict{font-family:'Space Grotesk',Inter,sans-serif;font-size:clamp(22px,2.6vw,28px);line-height:1.15;font-weight:600;margin:12px 0 6px;letter-spacing:-.01em}
+.verdict.ok{color:var(--ok)}
+.verdict.bad{color:var(--bad)}
+.ana ul{padding-left:1.2em;margin:.4em 0}
+.ana li{margin:.25em 0}
+.seq{display:inline-flex;flex-wrap:wrap;gap:4px;vertical-align:middle}
+.seq span{border:1px solid var(--line);border-radius:6px;padding:1px 8px;font-size:14px;background:var(--zone)}
+.note{font-size:14px;color:var(--mut)}
+.guide{background:var(--zone);padding-top:36px;padding-bottom:44px;border-top:1px solid var(--line)}
+.guide>.wrap>p{max-width:70ch}
+.exs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:20px}
+.ex{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:6px}
+.ex p{max-width:70ch}
+.ex button{align-self:start}
+details{margin-top:4px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;color:var(--a)}
+details>div{border-left:3px solid var(--line);padding-left:14px}
+.foot{padding-top:28px;padding-bottom:40px}
+.foot .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.machines,.lower,.exs,.foot .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.runbar .now{width:100%}.feed .go{min-width:72px}.tbl{font-size:13px}.cell{flex-direction:column}.trace{font-size:13px}.trace td,.trace th{padding:6px 4px}}
+@media(prefers-reduced-motion:reduce){.nd.pop{animation:none}}
+</style>
+</head>
+<body>
+<header class="strip band"><div class="wrap">
+<h1>Machine Table Workbench</h1>
+<p>Build a machine table, feed it inputs, and test whether two machines with different insides can ever be told apart from the outside.</p>
+</div></header>
+
+<div class="band"><div class="wrap tools">
+<label class="f" for="preset">Example
+<select id="preset"></select></label>
+<label class="chk" for="cmp"><input type="checkbox" id="cmp"> Compare with machine B</label>
+<div class="f">Inputs both machines read<div class="chips" id="inputs"></div></div>
+<button id="undoEdit" type="button">Undo edit</button>
+</div></div>
+
+<div class="runbar band" id="run"><div class="wrap">
+<div class="feed" id="feed" aria-label="Feed an input"></div>
+<div class="ctl"><button id="undoIn" type="button">Undo input</button><button id="reset" type="button">Reset</button><button id="rand" type="button">10 random</button></div>
+<div class="now" id="now" aria-live="polite"></div>
+</div></div>
+
+<main class="band"><div class="wrap">
+<p id="msg" role="status"></p>
+<div class="machines" id="machines"></div>
+<div class="lower">
+<section><h2>Test log</h2><p class="note">Each row is one input. Rows where the machines give different outputs are marked.</p><div class="log"><table class="trace" id="trace"></table></div></section>
+<section class="ana" id="ana" aria-live="polite"></section>
+</div>
+</div></main>
+
+<section class="guide band" id="guide"><div class="wrap">
+<h2>Things to try</h2>
+<p>Each exercise loads its own example. Discussion notes and answers are folded under each one; try it before you open them.</p>
+<div class="exs">
+<article class="ex"><h3>Same outside, different inside</h3>
+<p>Feed both machines the same coins for a while. Can you find any sequence that makes them disagree? Then read the verdict panel.</p>
+<button type="button" data-act="load" data-p="two-ways">Load this example</button>
+<details><summary>Notes and answer</summary><div>
+<p>No sequence will. The checker visits every combination of states the two machines can be in together, and at each one every input gets the same output from both, so no sequence of any length separates them.</p>
+<p>Yet the tables differ: B also keeps track of whether it has sold an odd or even number of Cokes. A behaviorist, who looks only at what goes in and what comes out, has no ground to tell them apart. A machine-table functionalist does, because states are individuated by the whole table, and B’s table has four states where A’s has two.</p>
+<p>Connect this to the handout’s §4 worry about total states. A and B share no table, so on the strict machine-table view they share no states. Still, there is an obvious sense in which both are sometimes “holding a nickel credit.” That more general state appears in neither table, which is the kind of state Ramsification is meant to capture.</p>
+</div></details></article>
+
+<article class="ex"><h3>What is S2?</h3>
+<p>Describe A’s S2 without using its name, using only inputs, outputs and the other state. Then find the state in B that fits your description. B lists its states in a different order, under different names, and starts in its second row.</p>
+<button type="button" data-act="load" data-p="renamed">Load this example</button>
+<details><summary>Notes and answer</summary><div>
+<p>“Has a nickel.” S2 is the state a nickel moves the machine into from S1, and from it a nickel gets a Coke and a return to S1, while a dime gets a Coke and a nickel and a return to S1. Notice that your description looks both backward (how the machine gets into the state) and forward (what being in it leads to). The verdict panel pairs the states the same way.</p>
+<p>You can’t say what S2 is without mentioning S1, or the reverse. That circle isn’t vicious: the table as a whole ties both states to inputs and outputs, “closed on the inside and anchored on the outside.”</p>
+</div></details></article>
+
+<article class="ex"><h3>Find the difference by hand</h3>
+<p>One cell of B differs from A. Without looking at the tables, find the shortest input sequence that makes them disagree.</p>
+<button type="button" data-act="load" data-p="stingy">Load this example</button>
+<details><summary>Notes and answer</summary><div>
+<p>Nickel, then dime. A gives a Coke and a nickel back; B gives only a Coke. Any test that never puts a dime into a machine already in S2 misses the difference completely.</p>
+</div></details></article>
+
+<article class="ex"><h3>How long a test is long enough?</h3>
+<p>Tap a few times. How many taps until the two machines disagree? What would you have concluded if you had stopped at eight?</p>
+<button type="button" data-act="load" data-p="late">Load this example</button>
+<details><summary>Notes and answer</summary><div>
+<p>Nine. For the first eight taps their outputs match exactly. Agreement on every test run so far does not show that two systems have the same input–output dispositions, because dispositions cover inputs nobody has tried yet. The checker can settle the question only because it can look inside at the tables, which an observer limited to behavior cannot do.</p>
+</div></details></article>
+
+<article class="ex"><h3>Build a three-state Coke machine</h3>
+<p>Load the first example and rebuild B so it has exactly three states, all reachable from the start, and still behaves exactly like A. Use the verdict panel to check your work.</p>
+<button type="button" data-act="load" data-p="two-ways">Load this example</button>
+<details><summary>One answer</summary><div>
+<p>Split A’s S1 into two states that differ only in history: “Fresh” (start), “S2” and “After a sale”.</p>
+<p>Fresh: nickel → S2, no output; dime → After a sale, Coke.<br>S2: nickel → After a sale, Coke; dime → After a sale, Coke + nickel.<br>After a sale: nickel → S2, no output; dime → After a sale, Coke.</p>
+<p>The panel will report that “Fresh” and “After a sale” do exactly the same work, and that the smallest table with this behavior has two states.</p>
+</div></details></article>
+
+<article class="ex"><h3>The simplified professor</h3>
+<p>A is the HAPPY / ANGRY / FURIOUS table from the handout (§3). B is a person in a box with a notepad: each page says what to do for each input and which page to turn to next. Which page is FURIOUS? Is the person in the box furious?</p>
+<button type="button" data-act="load" data-p="prof">Load this example</button>
+<details><summary>Notes and answer</summary><div>
+<p>Page 3. It’s the page a poke in the eye leads to from ANGRY’s page, the one where a further poke gets a poke back, and the one where nothing happening leads to a grumble and a move to ANGRY’s page. Page 1 is HAPPY and Page 2 is ANGRY.</p>
+<p>The handout’s claim is that anything that runs the table is HAPPY, ANGRY or FURIOUS in exactly the sense the table defines: the table fixes the states and doesn’t care what runs it. That is multiple realizability. For discussion: if anything here is furious, is it the person following the notepad, or the whole system of person, box and notepad? And given the §4 worry, can a single row like FURIOUS really be someone’s entire mental condition at a moment?</p>
+</div></details></article>
+</div>
+</div></section>
+
+<footer class="foot band"><div class="wrap">
+<section><h3>How the checker works</h3>
+<p class="note">Both machines start in their start states. The checker then explores every pair of states the two machines can be in at the same moment, trying each input from each pair, shortest sequences first. If some input ever gets different outputs, the path to it is the shortest test that tells them apart. If none does after every reachable pair is visited, no input sequence of any length can tell them apart. Outputs are compared as text, ignoring extra spaces; a blank output means the machine does nothing.</p>
+<p class="note">The Coke machine is Jerry Fodor’s example from “The Mind-Body Problem” (Scientific American, 1981), as on the Functionalism I handout (§2); the simplified professor is the table in §3. The other machines are made up for teaching.</p>
+</section>
+<section><h3>Save or share these machines</h3>
+<p class="note">Copy both tables as text, or paste text copied here earlier and load it.</p>
+<div class="ctl"><button id="copy" type="button">Copy machines</button><button id="paste" type="button">Load pasted text</button></div>
+<label class="f" for="json" style="margin-top:10px">Machine text<textarea id="json" spellcheck="false"></textarea></label>
+</section>
+</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').trim().replace(/\s+/g,' ');
+const show=o=>o?o:'—';
+const clone=o=>JSON.parse(JSON.stringify(o));
+const mk=(name,states,rows,start=0)=>({name,states,start,t:rows.map(r=>r.map(([n,o])=>({n,o})))});
+const CK=['nickel','dime'];
+const block=()=>mk('Fodor’s Coke machine',['S1','S2'],[[[1,''],[0,'Coke']],[[0,'Coke'],[0,'Coke + nickel']]]);
+const prof=()=>mk('Simplified professor (handout §3)',['HAPPY','ANGRY','FURIOUS'],[[[0,''],[1,'“ow!”'],[0,'cookie']],[[0,''],[2,'“stop it!”'],[0,'“thanks”']],[[1,'grumble'],[2,'poke in the eye'],[0,'grumble']]]);
+const PRE=[
+{key:'two-ways',label:'Coke machine, two ways',inputs:CK,cmp:true,A:block(),B:mk('Coke machine that counts its sales',['S1 even','S2 even','S1 odd','S2 odd'],[[[1,''],[2,'Coke']],[[2,'Coke'],[2,'Coke + nickel']],[[3,''],[0,'Coke']],[[0,'Coke'],[0,'Coke + nickel']]])},
+{key:'renamed',label:'Same table, new names',inputs:CK,cmp:true,A:block(),B:mk('Renamed copy',['Has a nickel','Empty'],[[[1,'Coke'],[1,'Coke + nickel']],[[0,''],[1,'Coke']]],1)},
+{key:'stingy',label:'Almost the same',inputs:CK,cmp:true,A:block(),B:mk('Stingy Coke machine',['S1','S2'],[[[1,''],[0,'Coke']],[[0,'Coke'],[0,'Coke']]])},
+{key:'late',label:'A difference that shows up late',inputs:['tap'],cmp:true,A:mk('Beeps every 3rd tap',['0','1','2'],[[[1,'']],[[2,'']],[[0,'beep']]]),B:mk('Skips every third beep',['0','1','2','3','4','5','6','7','8'],Array.from({length:9},(_,i)=>[[(i+1)%9,(i===2||i===5)?'beep':'']]))},
+{key:'prof',label:'The simplified professor',inputs:['nothing','poke','cookie'],cmp:true,A:prof(),B:mk('Person in a box with a notepad',['Page 3','Page 1','Page 2'],[[[2,'grumble'],[0,'poke in the eye'],[1,'grumble']],[[1,''],[2,'“ow!”'],[1,'cookie']],[[1,''],[0,'“stop it!”'],[1,'“thanks”']]],1)},
+{key:'blank',label:'Blank: build your own',inputs:['a','b'],cmp:false,A:mk('Machine A',['S1'],[[[0,''],[0,'']]]),B:mk('Machine B',['S1'],[[[0,''],[0,'']]])}
+];
+let S,hist=[],pop=false;
+const keys=()=>S.cmp?['A','B']:['A'];
+function load(p){S={preset:p.key,inputs:[...p.inputs],cmp:p.cmp,A:clone(p.A),B:clone(p.B),seq:[]};hist=[];}
+function save(){hist.push(JSON.stringify(S));if(hist.length>80)hist.shift();}
+function say(t){$('#msg').textContent=t||'';}
+
+function sim(m){let c=m.start;const st=[];for(const i of S.seq){const x=m.t[c][i];st.push({i,from:c,to:x.n,o:norm(x.o)});c=x.n}return{cur:c,st};}
+function dist(A,B){
+const n=S.inputs.length,seen=new Set([A.start+','+B.start]),q=[[A.start,B.start,[]]];
+while(q.length){const [a,b,p]=q.shift();for(let i=0;i<n;i++){const x=A.t[a][i],y=B.t[b][i];
+if(norm(x.o)!==norm(y.o))return{seq:[...p,i],oa:norm(x.o),ob:norm(y.o)};
+const k=x.n+','+y.n;if(!seen.has(k)){seen.add(k);q.push([x.n,y.n,[...p,i]])}}}
+return{pairs:[...seen].map(k=>k.split(',').map(Number))};}
+function mini(m){
+const ni=S.inputs.length,reach=new Set([m.start]),q=[m.start];
+while(q.length){const s=q.shift();for(let i=0;i<ni;i++){const t=m.t[s][i].n;if(!reach.has(t)){reach.add(t);q.push(t)}}}
+const ids=a=>{const mp=new Map();return a.map(k=>{if(!mp.has(k))mp.set(k,mp.size);return mp.get(k)})};
+let blk=ids(m.t.map(r=>r.map(c=>norm(c.o)).join('\u0001'))),cnt=new Set(blk).size;
+for(;;){const nb=ids(m.t.map((r,s)=>blk[s]+'|'+r.map(c=>blk[c.n]).join(',')));const c=new Set(nb).size;blk=nb;if(c===cnt)break;cnt=c}
+const g=new Map();[...reach].sort((a,b)=>a-b).forEach(s=>{if(!g.has(blk[s]))g.set(blk[s],[]);g.get(blk[s]).push(s)});
+return{reach,groups:[...g.values()].filter(x=>x.length>1),min:g.size};}
+
+function figH(m){return 400+Math.max(0,m.states.length-4)*28;}
+function panel(k){const m=S[k];
+const head=S.inputs.map(i=>`<th>on “${esc(i)}”<small>next state · output</small></th>`).join('');
+const opts=s=>m.states.map((n,j)=>`<option value="${j}"${j===s?' selected':''}>${esc(n)}</option>`).join('');
+const rows=m.states.map((s,r)=>`<tr data-r="${r}"><td><input type="radio" id="st-${k}-${r}" name="st-${k}" data-act="start" data-m="${k}" data-s="${r}"${m.start===r?' checked':''} aria-label="Start in ${esc(s)}"></td>
+<td><input class="nm" id="nm-${k}-${r}" data-act="name" data-m="${k}" data-s="${r}" value="${esc(s)}" aria-label="State name"></td>
+${S.inputs.map((_,i)=>`<td><div class="cell"><select id="nx-${k}-${r}-${i}" data-act="next" data-m="${k}" data-s="${r}" data-i="${i}" aria-label="Next state">${opts(m.t[r][i].n)}</select><input class="out" id="ou-${k}-${r}-${i}" data-act="out" data-m="${k}" data-s="${r}" data-i="${i}" value="${esc(m.t[r][i].o)}" placeholder="no output" aria-label="Output"></div></td>`).join('')}
+<td><button class="del" type="button" data-act="del" data-m="${k}" data-s="${r}" aria-label="Remove state ${esc(s)}">Remove</button></td></tr>`).join('');
+return `<section class="mach m${k}"><div class="mh"><span class="tag">Machine ${k}</span><input class="mname" id="mname-${k}" data-act="mname" data-m="${k}" value="${esc(m.name)}" aria-label="Machine ${k} name"></div>
+<div class="fig" style="height:${figH(m)}px"><svg id="svg-${k}" role="img" aria-label="State diagram of machine ${k}"></svg></div>
+<div class="scroll"><table class="tbl"><thead><tr><th>Start</th><th>State</th>${head}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
+<div class="row"><button type="button" data-act="addst" data-m="${k}">Add a state</button></div></section>`;}
+
+let boxes=[];
+function lab(x,y,dx,dy,lines,cls,W){
+const L=lines.length,anc=dx>0.4?'start':dx<-0.4?'end':'middle',w=Math.max(...lines.map(l=>l.length))*6.7;x=+x;
+if(anc==='end')x=Math.max(x,w+4);else if(anc==='start')x=Math.min(x,W-w-4);else x=Math.min(Math.max(x,w/2+4),W-w/2-4);x=x.toFixed(1);
+let y0=anc!=='middle'?y+4-(L-1)*7.5:dy>0?y+11:y-3-(L-1)*15;
+const xl=anc==='end'?x-w:anc==='start'?x:x-w/2;
+for(let g=0;g<10;g++){const top=y0-12,bot=y0+(L-1)*15+4;const hit=boxes.find(b=>xl<b[1]&&xl+w>b[0]&&top<b[3]&&bot>b[2]);if(!hit)break;
+y0+=(top+bot)/2<(hit[2]+hit[3])/2?hit[2]-bot-2:hit[3]-top+2;}
+boxes.push([xl,xl+w,y0-12,y0+(L-1)*15+4]);
+return `<text class="${cls}" x="${x}" y="${y0}" text-anchor="${anc}">${lines.map((l,j)=>`<tspan x="${x}" dy="${j?15:0}">${esc(l)}</tspan>`).join('')}</text>`;}
+
+function draw(k){const m=S[k],svg=document.getElementById('svg-'+k);if(!svg)return;
+const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+const n=m.states.length,r=sim(m),last=r.st[r.st.length-1],narrow=W<520;
+const sz=m.states.map(s=>({hw:Math.max(23,String(s).length*3.9+13),hh:17}));
+const mw=Math.max(...sz.map(z=>z.hw)),cx=W/2,cy=H/2;
+const a0=n===2?(W<480?-Math.PI/2:Math.PI):n===4?-3*Math.PI/4:-Math.PI/2,ths=m.states.map((_,j)=>a0+2*Math.PI*j/n);
+const lw=Math.max(40,...m.t.flat().map((c,x)=>(S.inputs[x%S.inputs.length]+' / '+show(norm(c.o))).length*6.7));
+const mx=Math.min(W*0.26,lw*0.5+40),my=58;
+const cmx=Math.max(...ths.map(t=>Math.abs(Math.cos(t)))),cmy=Math.max(...ths.map(t=>Math.abs(Math.sin(t))));
+const R=n<2?0:Math.max(34,Math.min(cmx>0.01?(W/2-mw-mx)/cmx:1e9,cmy>0.01?(H/2-17-my)/cmy:1e9));
+const P=m.states.map((_,j)=>{const th=ths[j];let x=cx+R*Math.cos(th),y=cy+R*Math.sin(th);
+x=Math.min(W-sz[j].hw-4,Math.max(sz[j].hw+4,x));return{x,y,th:n===1?-Math.PI/2:th}});
+const used=[];
+const bd=(j,ux,uy)=>Math.min(sz[j].hw/Math.max(Math.abs(ux),1e-6),sz[j].hh/Math.max(Math.abs(uy),1e-6));
+const E=new Map();m.t.forEach((row,f)=>row.forEach((c,i)=>{const key=f+'>'+c.n;if(!E.has(key))E.set(key,{f,t:c.n,ins:[]});E.get(key).ins.push(i)}));
+let ed='',lb='';const f2=v=>v.toFixed(1);boxes=m.states.map((s,j)=>[P[j].x-sz[j].hw,P[j].x+sz[j].hw,P[j].y-17,P[j].y+17]);
+for(const {f,t,ins} of E.values()){
+const hot=last&&last.from===f&&last.to===t?' hot':'';
+const lines=ins.map(i=>`${S.inputs[i]} / ${show(norm(m.t[f][i].o))}`);
+const mid=`url(#ar${hot?'h':''}-${k})`;
+if(f===t){const p=P[f],th=p.th,dx=Math.cos(th),dy=Math.sin(th),b0=bd(f,dx,dy);
+const at=(a,d)=>[p.x+Math.cos(th+a)*d,p.y+Math.sin(th+a)*d];
+const s=at(-0.45,bd(f,Math.cos(th-0.45),Math.sin(th-0.45))),e=at(0.45,bd(f,Math.cos(th+0.45),Math.sin(th+0.45))+2);
+const c1=at(-0.6,b0+52),c2=at(0.6,b0+52);
+ed+=`<path class="ed${hot}" marker-end="${mid}" d="M${f2(s[0])} ${f2(s[1])}C${f2(c1[0])} ${f2(c1[1])} ${f2(c2[0])} ${f2(c2[1])} ${f2(e[0])} ${f2(e[1])}"/>`;
+if(f===m.start)used.push(th);lb+=lab(f2(p.x+dx*(b0+46)),p.y+dy*(b0+46),dx,dy,lines,'lb'+hot,W);continue;}
+const p=P[f],q=P[t],dx=q.x-p.x,dy=q.y-p.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
+const kk=E.has(t+'>'+f)?Math.min(60,0.2*L+10):0;
+const c={x:(p.x+q.x)/2+nx*kk,y:(p.y+q.y)/2+ny*kk};
+let ax=c.x-p.x,ay=c.y-p.y,la=Math.hypot(ax,ay)||1;ax/=la;ay/=la;
+let bx=c.x-q.x,by=c.y-q.y,lbb=Math.hypot(bx,by)||1;bx/=lbb;by/=lbb;
+if(f===m.start)used.push(Math.atan2(ay,ax));if(t===m.start)used.push(Math.atan2(by,bx));
+const s={x:p.x+ax*bd(f,ax,ay),y:p.y+ay*bd(f,ax,ay)},e={x:q.x+bx*(bd(t,bx,by)+2),y:q.y+by*(bd(t,bx,by)+2)};
+ed+=`<path class="ed${hot}" marker-end="${mid}" d="M${f2(s.x)} ${f2(s.y)}Q${f2(c.x)} ${f2(c.y)} ${f2(e.x)} ${f2(e.y)}"/>`;
+let ox=nx,oy=ny,tt=0.5;if(kk&&(nx*((p.x+q.x)/2-cx)+ny*((p.y+q.y)/2-cy))<0)tt=0.74;if(!kk){const mxx=(s.x+e.x)/2-cx,myy=(s.y+e.y)/2-cy;if(ox*mxx+oy*myy<0){ox=-ox;oy=-oy}}
+const bz=(a,b,c2)=>(1-tt)*(1-tt)*a+2*(1-tt)*tt*b+tt*tt*c2;
+const lx=bz(s.x,c.x,e.x)+ox*10,ly=bz(s.y,c.y,e.y)+oy*10;
+lb+=lab(f2(lx),ly,ox,oy,lines,'lb'+hot,W);}
+let nd='';m.states.forEach((s,j)=>{const p=P[j],z=sz[j],cur=j===r.cur?' cur':'';
+nd+=`<rect class="nd${cur}${cur&&pop?' pop':''}" x="${f2(p.x-z.hw)}" y="${f2(p.y-z.hh)}" width="${f2(2*z.hw)}" height="${2*z.hh}" rx="${z.hh}"/><text class="nt${cur}" x="${f2(p.x)}" y="${f2(p.y+4.5)}" text-anchor="middle">${esc(s)}</text>`;});
+const ad=(a,b)=>{const d=Math.abs(((a-b)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);return d};let sa=-Math.PI/2,best=-1;for(let j=0;j<8;j++){const a=-Math.PI/2+j*Math.PI/4,v=used.length?Math.min(...used.map(u=>ad(a,u))):9;if(v>best+1e-6){best=v;sa=a}}
+const sp=P[m.start],sx=Math.cos(sa),sy=Math.sin(sa),sb=bd(m.start,sx,sy);
+const st=`<path class="ed" marker-end="url(#ar-${k})" d="M${f2(sp.x+sx*(sb+30))} ${f2(sp.y+sy*(sb+30))}L${f2(sp.x+sx*(sb+3))} ${f2(sp.y+sy*(sb+3))}"/>`+lab(f2(sp.x+sx*(sb+34)),sp.y+sy*(sb+34),sx,sy,['start'],'st',W);
+svg.innerHTML=`<defs><marker id="ar-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker><marker id="arh-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path class="mk hot" d="M0 0L10 5L0 10z"/></marker></defs>${ed}${st}${nd}${lb}`;}
+
+const ro=new ResizeObserver(()=>keys().forEach(draw));
+function names(m,list){const a=list.map(s=>`“<b>${esc(m.states[s])}</b>”`);return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
+function insideNote(k){const m=S[k],z=mini(m),un=m.states.map((_,j)=>j).filter(j=>!z.reach.has(j));let h='';
+if(z.groups.length)h+=z.groups.map(g=>`<li>In ${k}, ${names(m,g)} do exactly the same work: from any of them, every input sequence gives the same outputs. Merging them would not change ${k}’s behavior.</li>`).join('');
+if(un.length)h+=`<li>${k} can never reach ${names(m,un)} from its start state.</li>`;
+return{h,z};}
+function analysis(){const A=S.A;let h='<h2>Verdict</h2>';
+if(!S.cmp){const {h:x,z}=insideNote('A');
+h+=`<p class="verdict">${z.min===A.states.length?'Every state in A makes a difference.':'Some of A’s states are redundant.'}</p>`;
+h+=x?`<ul>${x}</ul>`:'<p>For any two of A’s states, some input sequence tells them apart, so no table with fewer states can produce A’s behavior.</p>';
+h+=`<p>The smallest table with A’s behavior has <b>${z.min}</b> state${z.min===1?'':'s'}.</p><p class="note">Turn on “Compare with machine B” to test A against a second machine.</p>`;
+$('#ana').innerHTML=h;return;}
+const B=S.B,d=dist(A,B);
+if(d.seq){const sq=d.seq.map(i=>`<span>${esc(S.inputs[i])}</span>`).join('');
+h+=`<p class="verdict bad">A and B behave differently.</p><p>Shortest test that tells them apart (${d.seq.length} input${d.seq.length===1?'':'s'}): <span class="seq">${sq}</span></p>
+<p>On the last input, A outputs <b>${esc(show(d.oa))}</b> and B outputs <b>${esc(show(d.ob))}</b>.</p>
+<p><button type="button" data-act="play" data-seq="${esc(JSON.stringify(d.seq))}">Run this test</button></p>`;}
+else{const mp=new Map();d.pairs.forEach(([a,b])=>{if(!mp.has(a))mp.set(a,new Set());mp.get(a).add(b)});
+const bs=new Map();d.pairs.forEach(([a,b])=>{if(!bs.has(b))bs.set(b,new Set());bs.get(b).add(a)});
+const iso=A.states.length===B.states.length&&mp.size===A.states.length&&bs.size===B.states.length&&[...mp.values()].every(s=>s.size===1)&&[...bs.values()].every(s=>s.size===1);
+h+=`<p class="verdict ok">No input sequence tells A and B apart.</p><p>The checker visited all ${d.pairs.length} pair${d.pairs.length===1?'':'s'} of states the two machines can be in together; at every one, each input got the same output from both.</p>`;
+h+=iso?'<p>B is A with its states renamed or reordered: each of A’s states pairs with exactly one of B’s.</p>':`<p>Same behavior from different tables: A has ${A.states.length} state${A.states.length===1?'':'s'}, B has ${B.states.length}.</p>`;
+h+=`<p>Which states do the same job:</p><ul>${[...mp.keys()].sort((x,y)=>x-y).map(a=>`<li>A’s “<b>${esc(A.states[a])}</b>” ↔ B’s ${names(B,[...mp.get(a)].sort((x,y)=>x-y))}</li>`).join('')}</ul>`;}
+const nA=insideNote('A'),nB=insideNote('B');
+if(nA.h||nB.h)h+=`<h3 style="margin-top:16px">Inside each machine</h3><ul>${nA.h}${nB.h}</ul>`;
+if(!d.seq)h+=`<p>The smallest table with this behavior has <b>${nA.z.min}</b> state${nA.z.min===1?'':'s'}.</p>`;
+$('#ana').innerHTML=h;}
+
+function trace(){const ks=keys(),R=ks.map(k=>sim(S[k]));
+if(!S.seq.length){$('#trace').innerHTML=`<tbody><tr><td class="empty">Press an input above to start. Each input moves every machine to its next state and may produce an output.</td></tr></tbody>`;return;}
+const hd=`<thead><tr><th>#</th><th>Input</th>${ks.map(k=>`<th class="c${k.toLowerCase()}">${k}: state</th><th class="c${k.toLowerCase()}">${k} out</th>`).join('')}${S.cmp?'<th>Match</th>':''}</tr></thead>`;
+const rows=S.seq.map((i,j)=>{const cells=R.map((r,x)=>{const s=r.st[j],m=S[ks[x]];return `<td>${esc(m.states[s.from])} → ${esc(m.states[s.to])}</td><td class="o">${esc(show(s.o))}</td>`}).join('');
+const bad=S.cmp&&R[0].st[j].o!==R[1].st[j].o;
+return `<tr${bad?' class="bad"':''}><td class="n">${j+1}</td><td>${esc(S.inputs[i])}</td>${cells}${S.cmp?`<td>${bad?'<b>differs</b>':'same'}</td>`:''}</tr>`}).join('');
+$('#trace').innerHTML=hd+'<tbody>'+rows+'</tbody>';const lg=$('.log');lg.scrollTop=lg.scrollHeight;}
+
+function live(){const ks=keys();ks.forEach(draw);pop=false;
+$('#now').innerHTML=(S.seq.length?`After ${S.seq.length} input${S.seq.length===1?'':'s'}: `:'Ready: ')+ks.map(k=>{const m=S[k];return `${k} is in <b>${esc(m.states[sim(m).cur])}</b>`}).join(' · ');
+ks.forEach(k=>{const c=sim(S[k]).cur;document.querySelectorAll(`.m${k} tbody tr`).forEach(tr=>tr.classList.toggle('on',+tr.dataset.r===c))});
+trace();analysis();
+try{localStorage.setItem('mtw',JSON.stringify(S))}catch(e){}}
+function feedBtns(){$('#feed').innerHTML=S.inputs.map((n,i)=>`<button type="button" class="go" data-act="feed" data-i="${i}">${esc(norm(n)||'(unnamed)')}</button>`).join('');}
+function all(){const fid=document.activeElement&&document.activeElement.id;
+$('#preset').value=PRE.some(p=>p.key===S.preset)?S.preset:'';$('#cmp').checked=S.cmp;
+$('#inputs').innerHTML=S.inputs.map((n,i)=>`<span class="chip"><input id="in-${i}" data-act="iname" data-i="${i}" value="${esc(n)}" aria-label="Input name"><button type="button" data-act="idel" data-i="${i}" aria-label="Remove input ${esc(n)}">×</button></span>`).join('')+'<button type="button" data-act="iadd">Add input</button>';
+feedBtns();const mc=$('#machines');mc.classList.toggle('solo',!S.cmp);mc.innerHTML=keys().map(panel).join('');
+ro.disconnect();keys().forEach(k=>ro.observe(document.getElementById('svg-'+k)));
+if(fid){const el=document.getElementById(fid);if(el)el.focus()}
+live();}
+
+$('#preset').innerHTML=PRE.map(p=>`<option value="${p.key}">${esc(p.label)}</option>`).join('')+'<option value="" disabled>Edited</option>';
+function setPreset(key){const p=PRE.find(x=>x.key===key);if(!p)return;save();load(p);hist=[];say('');all();}
+$('#preset').addEventListener('change',e=>setPreset(e.target.value));
+$('#cmp').addEventListener('change',e=>{S.cmp=e.target.checked;all()});
+$('#undoEdit').addEventListener('click',()=>{if(!hist.length){say('Nothing to undo.');return}S=JSON.parse(hist.pop());say('');all()});
+$('#undoIn').addEventListener('click',()=>{S.seq.pop();live()});
+$('#reset').addEventListener('click',()=>{S.seq=[];live()});
+$('#rand').addEventListener('click',()=>{for(let j=0;j<10;j++)S.seq.push(Math.floor(Math.random()*S.inputs.length));pop=true;live()});
+const edited=()=>{S.preset='';$('#preset').value='';};
+
+document.addEventListener('focusin',e=>{const a=e.target.dataset&&e.target.dataset.act;if(['name','out','iname','mname'].includes(a))save()});
+document.addEventListener('input',e=>{const d=e.target.dataset||{},a=d.act;if(!a)return;
+if(a==='out'){S[d.m].t[+d.s][+d.i].o=e.target.value;edited();live()}
+else if(a==='name'){S[d.m].states[+d.s]=e.target.value;edited();live()}
+else if(a==='mname'){S[d.m].name=e.target.value}
+else if(a==='iname'){S.inputs[+d.i]=e.target.value;edited();feedBtns();live()}});
+document.addEventListener('change',e=>{const d=e.target.dataset||{},a=d.act;if(!a)return;
+if(a==='next'){save();S[d.m].t[+d.s][+d.i].n=+e.target.value;edited();all()}
+else if(a==='start'){save();S[d.m].start=+d.s;edited();all()}
+else if(a==='name'){const m=S[d.m];if(!norm(m.states[+d.s]))m.states[+d.s]='S'+(+d.s+1);
+say(new Set(m.states.map(norm)).size<m.states.length?`Two of ${d.m}’s states share a name; give them different names to keep the table readable.`:'');all()}
+else if(a==='iname'){if(!norm(S.inputs[+d.i]))S.inputs[+d.i]='input '+(+d.i+1);
+say(new Set(S.inputs.map(norm)).size<S.inputs.length?'Two inputs share a name; give them different names.':'');all()}});
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(!b)return;const d=b.dataset,a=d.act;
+if(a==='feed'){S.seq.push(+d.i);pop=true;live()}
+else if(a==='play'){S.seq=JSON.parse(d.seq);pop=true;live();$('#run').scrollIntoView({behavior:'smooth',block:'start'})}
+else if(a==='load'){setPreset(d.p);window.scrollTo({top:0,behavior:'smooth'})}
+else if(a==='addst'){save();const m=S[d.m];let j=m.states.length+1;while(m.states.includes('S'+j))j++;
+m.t.push(S.inputs.map(()=>({n:m.states.length,o:''})));m.states.push('S'+j);edited();say(`Added ${'S'+j} to ${d.m}. Its transitions loop back to itself until you change them.`);all()}
+else if(a==='del'){const m=S[d.m],k=+d.s;if(m.states.length<2){say('A machine needs at least one state.');return}save();
+const nm=m.states[k],ni=j=>j>k?j-1:j;m.t.forEach((row,r)=>row.forEach(c=>{if(c.n===k)c.n=r}));
+m.t.splice(k,1);m.states.splice(k,1);m.t.forEach(row=>row.forEach(c=>c.n=ni(c.n)));m.start=m.start===k?0:ni(m.start);
+edited();say(`Removed ${nm} from ${d.m}. Transitions that led into it now loop back to the state they came from.`);all()}
+else if(a==='iadd'){save();let j=S.inputs.length+1;while(S.inputs.includes('input '+j))j++;S.inputs.push('input '+j);
+['A','B'].forEach(k=>S[k].t.forEach((row,r)=>row.push({n:r,o:''})));edited();say('');all()}
+else if(a==='idel'){const i=+d.i;if(S.inputs.length<2){say('The machines need at least one input.');return}save();
+S.inputs.splice(i,1);['A','B'].forEach(k=>S[k].t.forEach(row=>row.splice(i,1)));S.seq=S.seq.filter(x=>x!==i).map(x=>x>i?x-1:x);edited();say('');all()}});
+
+function valid(o){try{const ok=m=>m&&Array.isArray(m.states)&&m.states.length>0&&Array.isArray(m.t)&&m.t.length===m.states.length&&m.t.every(r=>Array.isArray(r)&&r.length===o.inputs.length&&r.every(c=>Number.isInteger(c.n)&&c.n>=0&&c.n<m.states.length))&&Number.isInteger(m.start)&&m.start>=0&&m.start<m.states.length;
+return Array.isArray(o.inputs)&&o.inputs.length>0&&ok(o.A)&&ok(o.B)}catch(e){return false}}
+$('#copy').addEventListener('click',async()=>{const txt=JSON.stringify({inputs:S.inputs,cmp:S.cmp,A:S.A,B:S.B});const ta=$('#json');ta.value=txt;
+try{await navigator.clipboard.writeText(txt);say('Copied both machines. Paste the text here later to load them again.')}catch(e){ta.select();say('Copying was blocked here; the text is selected in the box below, so copy it by hand.')}});
+$('#paste').addEventListener('click',()=>{let o;try{o=JSON.parse($('#json').value)}catch(e){say('That text isn’t machine text copied from this page.');return}
+if(!valid(o)){say('That text doesn’t describe two complete machine tables.');return}save();
+const fix=m=>({name:String(m.name||'Machine'),start:m.start,states:m.states.map(String),t:m.t.map(r=>r.map(c=>({n:c.n,o:String(c.o??'')})))});
+S={preset:'',inputs:o.inputs.map(String),cmp:!!o.cmp,A:fix(o.A),B:fix(o.B),seq:[]};say('Loaded the pasted machines.');all();window.scrollTo({top:0,behavior:'smooth'})});
+
+const start=data=>{let d=data&&data.A?data:null;if(!d){try{const x=JSON.parse(localStorage.getItem('mtw'));if(x&&valid(x))d=x}catch(e){}}
+if(d&&valid(d)){S=Object.assign({preset:'',seq:[],cmp:false},d);S.seq=(S.seq||[]).filter(i=>Number.isInteger(i)&&i>=0&&i<S.inputs.length)}else load(PRE[0]);
+if(!S.seq.length&&S.preset==='two-ways')S.seq=[0,0,1,0,1];all();};
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
